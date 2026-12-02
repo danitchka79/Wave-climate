@@ -259,7 +259,7 @@ input,select,button{cursor:auto}button{cursor:pointer}
 </div>
 <div id="xI" class="xI">
 <div class="xIgrid">
-<div class="xView" id="xView"><div class="xVbar"><button type="button" id="xVmap" aria-pressed="true">Satellite map</button><button type="button" id="xVdia" aria-pressed="false">Diagram</button><button type="button" id="xVfit">Fit to cyclone</button><button type="button" id="xFS">⛶ Full screen</button></div><div id="xLeaf" class="xLeaf"></div><svg id="xPlan" viewBox="0 0 520 520" role="img" aria-label="Cyclone track and wind at the site" hidden></svg></div>
+<div class="xView" id="xView"><div class="xVbar"><button type="button" id="xVmap" aria-pressed="true">Satellite map</button><button type="button" id="xVdia" aria-pressed="false">Diagram</button><button type="button" id="xVfit">Fit to cyclone</button><button type="button" id="xOT" aria-pressed="true">Other tracks</button><button type="button" id="xFS">⛶ Full screen</button></div><div id="xLeaf" class="xLeaf"></div><svg id="xPlan" viewBox="0 0 520 520" role="img" aria-label="Cyclone track and wind at the site" hidden></svg></div>
 <div class="xIctl">
 <label>Cyclone shown<select id="xMode"><option value="hyp">Hypothetical (set with the sliders)</option></select></label>
 <label>Track heading (direction of travel): <b id="xhv">150°</b><input id="xh" type="range" min="0" max="355" step="5" value="150"></label>
@@ -323,9 +323,10 @@ input,select,button{cursor:auto}button{cursor:pointer}
 </div></section>
 <section class="mv band" id="mapv" hidden><div class="wrap">
 <h1>Fetch map</h1>
-<p class="sub">Live Esri satellite imagery (needs an internet connection). Place the site and set the wind direction. Then <b>Ctrl+drag</b> (⌘ on Mac) along the shoreline, or drag single end points. <b>Ctrl+click</b> a cyclone (hypothetical or historical) for its details. <b>Click</b> an end point, or <b>Shift+drag</b> a box, to delete radials that start on land (land right at the site, fetch 0). A radial that crosses water and then hits land is not deleted: <b>Ctrl+drag</b> its end back to the shoreline. The 15 radials around the wind fill the Calculator's effective fetch automatically.</p>
+<p class="sub">Live Esri satellite imagery (needs an internet connection). Place the site and set the wind direction. Then <b>Click points along the shoreline</b> (red dots), then double-click: every radial crossing that line is trimmed to it. Or <b>Ctrl+drag</b> (⌘ on Mac) along the shoreline, or drag single end points. <b>Ctrl+click</b> a cyclone (hypothetical or historical) for its details. <b>Click</b> an end point, or <b>Shift+drag</b> a box, to delete radials that start on land (land right at the site, fetch 0). A radial that crosses water and then hits land is not deleted: <b>Ctrl+drag</b> its end back to the shoreline. The 15 radials around the wind fill the Calculator's effective fetch automatically.</p>
 <div class="qbar">
 <label>Go to (lat, lon)<span style="display:flex;gap:6px"><input id="qll" style="width:170px" placeholder="-18.125, 178.430"><button id="qgo" type="button">Go</button></span></label>
+<label>Candidate site<select id="qCand" style="width:230px"><option value="">Pick a site…</option></select></label>
 <label>Wind from (° true)<input id="qdir" type="number" min="0" max="359" step="6" value="120" style="width:110px"></label>
 <label>Start length (km)<input id="qlen" type="number" min="0.05" step="0.1" value="2" style="width:100px"></label>
 <button id="qplace" type="button" aria-pressed="true">Place site</button>
@@ -333,8 +334,11 @@ input,select,button{cursor:auto}button{cursor:pointer}
 <button id="qundo" type="button">Undo</button>
 <button id="qrestore" type="button">Restore all</button>
 <button id="qreset" type="button">Reset lengths</button>
+<label data-tip="<b>Scale all fetches</b>Multiplies every radial (not deleted ones) by this factor, e.g. 0.8 shortens all by 20 %. Use it for a sensitivity test or to correct a systematic over-estimate. Undo reverts it.">Scale all ×<span style="display:flex;gap:6px"><input id="qscl" type="number" min="0.05" max="5" step="0.05" value="0.8" style="width:80px"><button id="qsclGo" type="button">Apply</button></span></label>
+<button id="qcut" type="button" aria-pressed="false" data-tip="<b>Cut line</b>Click points along the real shoreline, reef or breakwater (red dots). Every radial that crosses the red line is shortened to end where it crosses. Radials that already end before the line are not changed. Double-click, or press this button again, to apply. Esc cancels, Backspace removes the last point. Undo reverts it.">Cut line</button>
 <button id="qcopyAll" type="button">Copy all 60</button>
 <button id="qFS" type="button">⛶ Full-screen map</button>
+<label style="display:flex;align-items:center;gap:6px;font-size:14px;color:var(--ink)"><input type="checkbox" id="qCandOn" checked style="width:auto;min-height:auto"> Candidate sites</label>
 <label style="display:flex;align-items:center;gap:6px;font-size:14px;color:var(--ink)"><input type="checkbox" id="qTrk" style="width:auto;min-height:auto"> Historical cyclone tracks</label>
 <label style="display:flex;align-items:center;gap:6px;font-size:14px;color:var(--ink)"><input type="checkbox" id="qCyc" style="width:auto;min-height:auto" checked> Show interactive cyclone</label>
 </div>
@@ -1118,7 +1122,7 @@ let XP=null,xSide=1,xTimer=null,xLastB=null,xRefit=true;
 addEventListener('hc-cyc-redraw',()=>{try{xDraw()}catch(e){}});
 function histSer(st){const site=siteLL();if(!site||!last)return null;const fp=fetchPrep(),Rm=num('xR')||30,B=num('xB')||1.5,tr=$('xT').checked,dtF=num('hDt')||3,sub=Math.round(dtF/0.25),beta=20*Math.PI/180;
   const d=(last.d||0)+(num('xS')||0),pm=M.find(m=>m.id===$('prim').value)||M[0],RT=num('RT')||1,kx=111.2*Math.cos(site[0]*Math.PI/180);
-  const P=st.pts.map(q=>({x:(q[1]-site[1])*kx,y:(q[0]-site[0])*111.2,w:q[2]}));let lw=null;P.forEach(q=>{if(q.w==null)q.w=lw;else lw=q.w});
+  const P=st.pts.map(q=>({x:((((q[1]-site[1])+540)%360)-180)*kx,y:(q[0]-site[0])*111.2,w:q[2]}));let lw=null;P.forEach(q=>{if(q.w==null)q.w=lw;else lw=q.w});
   const raw=[];for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1],tvx=(b.x-a.x)/dtF/3.6,tvy=(b.y-a.y)/dtF/3.6;for(let k=0;k<sub;k++){const f=k/sub,w=(a.w==null?b.w:b.w==null?a.w:a.w+(b.w-a.w)*f);raw.push({cx:a.x+(b.x-a.x)*f,cy:a.y+(b.y-a.y)*f,V:(w||0)*0.5144,tvx,tvy})}}
   const L=P[P.length-1];raw.push({cx:L.x,cy:L.y,V:(L.w||0)*0.5144,tvx:0,tvy:0});
   let im=0;raw.forEach((q,i)=>{if(Math.hypot(q.cx,q.cy)<Math.hypot(raw[im].cx,raw[im].cy))im=i});
@@ -1130,7 +1134,7 @@ function histSer(st){const site=siteLL();if(!site||!last)return null;const fp=fe
   // keep the part of the passage within 48 h of closest approach
   const keep=ser.filter(p=>Math.abs(p.t)<=48);return{ser:keep,full:ser,fp,d,pm,Rm:(ser.find(q=>q.t===0)||ser[0]).Rm,T:Math.max(...keep.map(p=>Math.abs(p.t))),hist:st}}
 function xModeFill(){const sel=$('xMode'),cur=sel.value;let o='<option value="hyp">Hypothetical (set with the sliders)</option>';
-  if(typeof HC!=='undefined'&&HC&&HC.res.length)o+=HC.res.slice(0,15).map((r,i)=>`<option value="h${i}">${i===0?'Worst historical: ':''}${esc(r.st.name)} ${r.season} (H<sub>m0</sub> ${r.H.toFixed(2)} m)</option>`).join('');
+  if(typeof HC!=='undefined'&&HC&&HC.res.length)o+=HC.res.map((r,i)=>`<option value="h${i}">${i===0?'Worst historical: ':''}${esc(r.st.name)} ${r.season} (H<sub>m0</sub> ${r.H.toFixed(2)} m)</option>`).join('');
   sel.innerHTML=o.replace(/<\/?sub>/g,'');if([...sel.options].some(x=>x.value===cur))sel.value=cur}
 function xCompute(){xRefit=true;setTimeout(()=>{xRefit=false},0);const m=$('xMode').value,hist=m!=='hyp'&&typeof HC!=='undefined'&&HC&&HC.res[+m.slice(1)];
   ['xh','xd'].forEach(k=>$(k).disabled=!!hist);$('xsL').disabled=$('xsR').disabled=!!hist;
@@ -1176,7 +1180,7 @@ function xDraw(){if(!XP||!last)return;const hd=+$('xh').value,D=+$('xd').value,t
   const site=siteLL();if(site&&$('qmap')){const kx=111.2*Math.cos(site[0]*Math.PI/180),LL=(x,y)=>[site[0]+y/111.2,site[1]+x/kx];
     const mxH=Math.max(...ser.map(q=>q.H)),info=`<b>Hypothetical cyclone</b><br>Intensity V<sub>max</sub> ${num('xV')} m/s (10-min)${$('xCat').selectedOptions[0]&&$('xCat').value?' · '+esc($('xCat').selectedOptions[0].textContent):''}<br>R<sub>max</sub> ${(XP&&XP.Rm||rmOf(num('xV'),(siteLL()||[-18])[0])).toFixed(0)} km · Holland B ${num('xB')} · forward ${num('xF')} m/s<br>Track heading ${hd}° · closest ${D} km (${xSide>0?'site left of track':'site right of track'})<br><br><b>At ${t>0?'+':''}${t} h from closest approach</b><br>Distance to eye ${p.r.toFixed(0)} km · wind ${p.U.toFixed(1)} m/s from ${p.dir.toFixed(0)}°<br>Fetch ${(p.F||0).toFixed(2)} km · steady direction ${p.dur?(p.dur/3600).toFixed(1):'–'} h<br>H<sub>m0</sub> ${p.H.toFixed(2)} m · T<sub>p</sub> ${p.T?p.T.toFixed(1):'–'} s<br>Worst H<sub>m0</sub> in this passage ${mxH.toFixed(2)} m`;
     const info2=HS?`<b>Cyclone ${esc(HS.name)} (${season(HS.start)} season), IBTrACS</b><br>Peak 10-min wind ${HS.wind!=null?(HS.wind*0.5144).toFixed(1):'–'} m/s · R<sub>max</sub> ${(p.Rm||XP.Rm).toFixed(0)} km now (${$('xRm').value==='f'?'fixed':'Willoughby et al. 2006'}) · B ${num('xB')}<br><br><b>At ${t>0?'+':''}${t} h from closest approach</b><br>Distance to eye ${p.r.toFixed(0)} km · wind ${p.U.toFixed(1)} m/s from ${p.dir.toFixed(0)}°<br>Fetch ${(p.F||0).toFixed(2)} km · steady direction ${p.dur?(p.dur/3600).toFixed(1):'–'} h<br>H<sub>m0</sub> ${p.H.toFixed(2)} m · T<sub>p</sub> ${p.T?p.T.toFixed(1):'–'} s<br>Worst H<sub>m0</sub> in this passage ${mxH.toFixed(2)} m`:info;
-    dispatchEvent(new CustomEvent('hc-cyc-draw',{detail:{info:info2,label:HS?`${hname} · eye now`:`Hypothetical cyclone · ${num('xV')} m/s`,track:HS?XP.full.filter((q,i)=>i%2===0).map(q=>LL(q.cx,q.cy)):[LL(...a0Loc),LL(...a1Loc)],rot:(()=>{const R=XP.Rm*1.7,out=[];for(const a0 of [20,140,260]){const arc=[];for(let a=a0;a<=a0+80;a+=8){const r=a*Math.PI/180;arc.push(LL(p.cx+R*Math.sin(r),p.cy+R*Math.cos(r)))}const te=(a0+80)*Math.PI/180,tip=[p.cx+R*Math.sin(te),p.cy+R*Math.cos(te)],tx=Math.cos(te),ty=-Math.sin(te),nx2=Math.sin(te),ny2=Math.cos(te),hl=XP.Rm*0.45;out.push({arc,head:[LL(tip[0]-tx*hl+nx2*hl*0.6,tip[1]-ty*hl+ny2*hl*0.6),LL(...tip),LL(tip[0]-tx*hl-nx2*hl*0.6,tip[1]-ty*hl-ny2*hl*0.6)]})}return out})(),rotLab:[LL(p.cx,p.cy+XP.Rm*2.0),'↻ clockwise (S. hemisphere)'],near:ser.filter(q=>Math.abs(q.t)<=6).filter((q,i)=>i%4===0).map(q=>LL(q.cx,q.cy)),windLab:p.U>1?`wind ${p.U.toFixed(0)} m/s → ${toDir.toFixed(0)}° (from ${p.dir.toFixed(0)}°)`:'',refit:xRefit,past:ser.filter(q=>q.t<=t).filter((q,i)=>i%2===0).map(q=>LL(q.cx,q.cy)),eye:LL(p.cx,p.cy),Rm:XP.Rm,site,arrow:p.U>1?LL((p.vx/p.U)*ext*0.12,(p.vy/p.U)*ext*0.12):site}}));
+    dispatchEvent(new CustomEvent('hc-cyc-draw',{detail:{sid:HS?HS.sid:null,info:info2,label:HS?`${hname} · eye now`:`Hypothetical cyclone · ${num('xV')} m/s`,track:HS?XP.full.filter((q,i)=>i%2===0).map(q=>LL(q.cx,q.cy)):[LL(...a0Loc),LL(...a1Loc)],rot:(()=>{const R=XP.Rm*1.7,out=[];for(const a0 of [20,140,260]){const arc=[];for(let a=a0;a<=a0+80;a+=8){const r=a*Math.PI/180;arc.push(LL(p.cx+R*Math.sin(r),p.cy+R*Math.cos(r)))}const te=(a0+80)*Math.PI/180,tip=[p.cx+R*Math.sin(te),p.cy+R*Math.cos(te)],tx=Math.cos(te),ty=-Math.sin(te),nx2=Math.sin(te),ny2=Math.cos(te),hl=XP.Rm*0.45;out.push({arc,head:[LL(tip[0]-tx*hl+nx2*hl*0.6,tip[1]-ty*hl+ny2*hl*0.6),LL(...tip),LL(tip[0]-tx*hl-nx2*hl*0.6,tip[1]-ty*hl-ny2*hl*0.6)]})}return out})(),rotLab:[LL(p.cx,p.cy+XP.Rm*2.0),'↻ clockwise (S. hemisphere)'],near:ser.filter(q=>Math.abs(q.t)<=6).filter((q,i)=>i%4===0).map(q=>LL(q.cx,q.cy)),windLab:p.U>1?`wind ${p.U.toFixed(0)} m/s → ${toDir.toFixed(0)}° (from ${p.dir.toFixed(0)}°)`:'',refit:xRefit,past:ser.filter(q=>q.t<=t).filter((q,i)=>i%2===0).map(q=>LL(q.cx,q.cy)),eye:LL(p.cx,p.cy),Rm:XP.Rm,site,arrow:p.U>1?LL((p.vx/p.U)*ext*0.12,(p.vy/p.U)*ext*0.12):site}}));
     xLastB=[LL(p.cx-XP.Rm*1.5,p.cy-XP.Rm*1.5),LL(p.cx+XP.Rm*1.5,p.cy+XP.Rm*1.5),site]}}
 ['xh','xd'].forEach(k=>$(k).addEventListener('input',xCompute));$('xt').addEventListener('input',xDraw);
 ['xV','xR','xB','xF','xS','xFe','xT','xCat'].forEach(k=>$(k).addEventListener('change',()=>{if(!$('xI').hidden)xCompute()}));
@@ -1193,9 +1197,10 @@ $('xZoom').onclick=()=>{if(xLastB)dispatchEvent(new CustomEvent('hc-map-fit',{de
 
 $('xFS').onclick=()=>{const el=$('xView');try{if(document.fullscreenElement)document.exitFullscreen();else el.requestFullscreen()}catch(e){}};
 document.addEventListener('fullscreenchange',()=>{const fs=!!document.fullscreenElement;$('xFS').textContent=fs&&document.fullscreenElement.id==='xView'?'✕ Exit full screen':'⛶ Full screen';setTimeout(()=>dispatchEvent(new Event('hc-resize')),80)});
-$('xVmap').onclick=()=>{$('xVmap').setAttribute('aria-pressed','true');$('xVdia').setAttribute('aria-pressed','false');$('xLeaf').hidden=false;$('xPlan').toggleAttribute('hidden',true);$('xVfit').hidden=false;dispatchEvent(new Event('hc-resize'));try{xDraw()}catch(e){}};
-$('xVdia').onclick=()=>{$('xVdia').setAttribute('aria-pressed','true');$('xVmap').setAttribute('aria-pressed','false');$('xLeaf').hidden=true;$('xPlan').toggleAttribute('hidden',false);$('xVfit').hidden=true};
+$('xVmap').onclick=()=>{$('xVmap').setAttribute('aria-pressed','true');$('xVdia').setAttribute('aria-pressed','false');$('xLeaf').hidden=false;$('xPlan').toggleAttribute('hidden',true);$('xVfit').hidden=false;$('xOT').hidden=false;dispatchEvent(new Event('hc-resize'));try{xDraw()}catch(e){}};
+$('xVdia').onclick=()=>{$('xVdia').setAttribute('aria-pressed','true');$('xVmap').setAttribute('aria-pressed','false');$('xLeaf').hidden=true;$('xPlan').toggleAttribute('hidden',false);$('xVfit').hidden=true;$('xOT').hidden=true};
 $('xVfit').onclick=()=>dispatchEvent(new Event('hc-mini-fit'));
+$('xOT').onclick=()=>{const on=$('xOT').getAttribute('aria-pressed')!=='true';$('xOT').setAttribute('aria-pressed',on);dispatchEvent(new CustomEvent('hc-ot',{detail:on}))};$('xOT').dataset.tip='<b>Other tracks</b>All historical cyclones that passed within the search radius, coloured by peak category (purple Cat 5 … yellow Cat 1, grey below cyclone). Hover a track for its name and the H<sub>m0</sub> it produced here; click it to replay that passage.';
 $('xWorst').onclick=()=>{if(!XP)return;const b=XP.ser.reduce((a,q)=>q.H>a.H?q:a,XP.ser[0]);$('xt').value=b.t;xDraw()};
 $('xUse2').onclick=()=>{if(!XP)return;const t=+$('xt').value,p=XP.ser.reduce((a,q)=>Math.abs(q.t-t)<Math.abs(a.t-t)?q:a);if(!(p.U>0))return;
   $('pre').value='';$('U').value=p.U.toFixed(1);$('z').value=10;$('tav').value=600;$('RL').value=1;$('F').value=(p.F||0.01).toFixed(2);$('D').value=((p.dur||3600)/3600).toFixed(1);$('d').value=XP.d.toFixed(1);
@@ -1214,7 +1219,7 @@ function hInfo(){recOpt();const T=tracks();$('hInfo').textContent=T?`${T.length}
 function siteLL(){let ms=null;try{ms=JSON.parse(localStorage.getItem('hcmap60')||'null')}catch(e){}if(ms&&ms.site)return ms.site;const a=parseFloat($('sLat')?.value),b=parseFloat($('sLon')?.value);return isFinite(a)&&isFinite(b)?[a,b]:null}
 const season=d=>{const y=+d.slice(0,4),m=+d.slice(5,7);return m>=7?y+1:y};
 function histPassage(st,site,fp,set){const kx=111.2*Math.cos(site[0]*Math.PI/180),ky=111.2,dtF=set.dtF,sub=Math.round(dtF/0.25);
-  const P=st.pts.map(q=>({x:(q[1]-site[1])*kx,y:(q[0]-site[0])*ky,w:q[2]}));let lw=null;P.forEach(q=>{if(q.w==null)q.w=lw;else lw=q.w});
+  const P=st.pts.map(q=>({x:((((q[1]-site[1])+540)%360)-180)*kx,y:(q[0]-site[0])*ky,w:q[2]}));let lw=null;P.forEach(q=>{if(q.w==null)q.w=lw;else lw=q.w});
   const ser=[];for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1],tvx=(b.x-a.x)/dtF/3.6,tvy=(b.y-a.y)/dtF/3.6;for(let k=0;k<sub;k++){const f=k/sub,x=a.x+(b.x-a.x)*f,y=a.y+(b.y-a.y)*f,w=(a.w==null?b.w:b.w==null?a.w:a.w+(b.w-a.w)*f);ser.push({x,y,V:(w||0)*0.5144,tvx,tvy})}}
   const beta=20*Math.PI/180,B=set.B,out=[];let rmin=1e9;
   ser.forEach((s,i)=>{const px=-s.x,py=-s.y,r=Math.hypot(px,py)||1e-6;rmin=Math.min(rmin,r);const Rm=rmOf(s.V,site[0]+s.y/111.2);if(r>Math.max(8*Rm,set.R)||s.V<=0){out.push({t:i*0.25,U:0,dir:0,r});return}
@@ -1326,6 +1331,7 @@ function sweepFigs(){if(!SW)return[];const out=[],pon=$('am').value==='pon',Lim=
 // ---------- Save both cyclone cases; comparison figures ----------
 function worstOf(X){return X.ser.reduce((a,q)=>q.H>a.H?q:a,X.ser[0])}
 var xWant='hyp';try{xWant=localStorage.getItem('hcCase')||'hyp'}catch(e){}const setWant=k=>{xWant=k;try{localStorage.setItem('hcCase',k)}catch(e){}};
+addEventListener('hc-pick',e=>{const xm=$('xMode'),i=e.detail.i;try{xModeFill()}catch(er){}if(xm&&[...xm.options].some(o=>o.value==='h'+i)){xm.value='h'+i;xm.dispatchEvent(new Event('change'))}});
 let CYM=null,CYC=null,xSync=false;try{CYM=JSON.parse(localStorage.getItem('hcCym')||'null')}catch(e){}
 // cyclone panel -> Calculator: worst historical = 'cy|hist', else the moment as 'cy|mom'
 function cySend(p,applied){const m=$('xMode').value;CYM={p:{U:p.U,dir:p.dir,F:p.F,dur:p.dur,H:p.H,t:p.t},d:XP.d,name:(($('xMode').selectedOptions[0]||{}).textContent||'Cyclone').replace(/\s*\(.*$/,'').replace(/^Worst historical: /,'')};try{localStorage.setItem('hcCym',JSON.stringify(CYM))}catch(e){}
@@ -1411,19 +1417,19 @@ feff();run();
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const $=id=>document.getElementById(id),R=6371008.8,rad=Math.PI/180,N=60,STEP=6;
+const $=id=>document.getElementById(id),R=6371008.8,rad=Math.PI/180,N=60,STEP=6,nL=l=>((l%360)+360)%360,wL=d=>((d+540)%360)-180;
 const OFF=[];for(let a=-42;a<=42;a+=6)OFF.push(a);
 if(typeof L==='undefined'){$('qmsg').textContent='The map library could not load. Check your internet connection and reload.'}else{
 let st={site:null,len:Array(N).fill(2000),del:Array(N).fill(false),center:[-18.125,178.43],z:14},map=null;
-try{const o=JSON.parse(localStorage.getItem('hcmap60')||'null');if(o)st=Object.assign(st,o);const d=localStorage.getItem('hcmapDir');if(d)$('qdir').value=d}catch(e){}
+try{const o=JSON.parse(localStorage.getItem('hcmap60')||'null');if(o)st=Object.assign(st,o);if(st.site)st.site=[st.site[0],((st.site[1]%360)+360)%360];const d=localStorage.getItem('hcmapDir');if(d)$('qdir').value=d}catch(e){}
 const hist=[];const push=()=>{hist.push(JSON.stringify({len:st.len,del:st.del}));if(hist.length>100)hist.shift()};
-const save=()=>{try{if(map){st.center=[map.getCenter().lat,map.getCenter().lng];st.z=map.getZoom()}localStorage.setItem('hcmap60',JSON.stringify(st));localStorage.setItem('hcmapDir',$('qdir').value)}catch(e){}};
+const save=()=>{try{stashRadials();if(map){st.center=[map.getCenter().lat,map.getCenter().lng];st.z=map.getZoom()}localStorage.setItem('hcmap60',JSON.stringify(st));localStorage.setItem('hcmapDir',$('qdir').value)}catch(e){}};
 const dest=(p,b,d)=>{const f1=p[0]*rad,l1=p[1]*rad,t=b*rad,dl=d/R,f2=Math.asin(Math.sin(f1)*Math.cos(dl)+Math.cos(f1)*Math.sin(dl)*Math.cos(t)),l2=l1+Math.atan2(Math.sin(t)*Math.sin(dl)*Math.cos(f1),Math.cos(dl)-Math.sin(f1)*Math.sin(f2));return[f2/rad,((l2/rad+540)%360)-180]};
 const wk=()=>((Math.round((+$('qdir').value||0)/STEP)%N)+N)%N;
 const X=j=>st.del[(j+N)%N]?0:st.len[(j+N)%N]/1000;
 const feff=k=>{let n=0,d=0;OFF.forEach(a=>{const c=Math.cos(a*rad);n+=X(k+a/STEP)*c*c;d+=c});return n/d};
 const inWin=j=>{const m=((j-wk())%N+N)%N;return m<=7||m>=N-7};
-let siteM=null,lines=[],ends=[],placing=!st.site,boxOn=false,bx=null,paint=null;
+let siteM=null,lines=[],ends=[],placing=!st.site,boxOn=false,bx=null,paint=null,cut=null;
 function toCalc(){if(!st.site)return;const k=wk();OFF.forEach((a,i)=>{const el=$('r'+i);if(el)el.value=X(k+a/STEP).toFixed(3)});const r=$('rad');if(r)r.dispatchEvent(new Event('input',{bubbles:true}))}
 function clear(){lines.forEach(l=>l&&l.remove());ends.forEach(e=>e&&e.remove());lines=[];ends=[]}
 function draw(){if(!map)return;clear();if(!st.site){upd();return}const k=wk();
@@ -1432,9 +1438,9 @@ function draw(){if(!map)return;clear();if(!st.site){upd();return}const k=wk();
     const m=L.marker(p,{draggable:true,icon:L.divIcon({className:'',html:`<div class="qend${j===k?' c':w?'':' o'}" title="Drag to adjust, click to delete"></div>`,iconSize:[13,13],iconAnchor:[6.5,6.5]})}).addTo(map);
     if(b%30===0)m.bindTooltip('',{permanent:true,direction:'right',className:'qkm',offset:[8,0]});
     m.on('dragstart',push);
-    m.on('drag',e=>{const q=e.target.getLatLng(),x=(q.lng-st.site[1])*rad*R*Math.cos(st.site[0]*rad),y=(q.lat-st.site[0])*rad*R;st.len[j]=Math.max(10,x*Math.sin(b*rad)+y*Math.cos(b*rad));lines[j].setLatLngs([st.site,dest(st.site,b,st.len[j])]);upd()});
+    m.on('drag',e=>{const q=e.target.getLatLng(),x=wL(q.lng-st.site[1])*rad*R*Math.cos(st.site[0]*rad),y=(q.lat-st.site[0])*rad*R;st.len[j]=Math.max(10,x*Math.sin(b*rad)+y*Math.cos(b*rad));lines[j].setLatLngs([st.site,dest(st.site,b,st.len[j])]);upd()});
     m.on('dragend',()=>{m.setLatLng(dest(st.site,b,st.len[j]));save();toCalc()});
-    m.on('click',e=>{if(e.originalEvent&&(e.originalEvent.ctrlKey||e.originalEvent.metaKey))return;push();st.del[j]=true;draw();save();$('qmsg').textContent=`Deleted radial ${b}° (fetch 0). Undo or Restore all to bring it back.`});
+    m.on('click',e=>{if(cut)return;if(e.originalEvent&&(e.originalEvent.ctrlKey||e.originalEvent.metaKey))return;push();st.del[j]=true;draw();save();$('qmsg').textContent=`Deleted radial ${b}° (fetch 0). Undo or Restore all to bring it back.`});
     ends[j]=m}
   upd();toCalc()}
 function upd(){const k=wk();$('qdirLbl').textContent=k*STEP+'°';const f=feff(k),sl=X(k);
@@ -1454,18 +1460,38 @@ function upd(){const k=wk();$('qdirLbl').textContent=k*STEP+'°';const f=feff(k)
     s+=`<polygon points="${fe.map((v,j)=>pt(j,v).join(',')).join(' ')}" fill="rgba(198,255,0,.18)" stroke="#c6ff00" stroke-width="1.6"/>`;
     const e=pt(k,mx);s+=`<line x1="0" y1="0" x2="${e[0]}" y2="${e[1]}" stroke="#ff2bd6" stroke-width="1.6"/>`}
   $('qrose').innerHTML=s}
-function setSite(p){st.site=p;if(siteM)siteM.remove();
+// Candidate sites (sites_marinas.csv). Each site keeps its own radials and wind direction.
+const CAND=[{"num":1,"name":"Port Denarau Marina","type":"Candidate site","island":"","lat":-17.7719,"lon":177.382},{"num":2,"name":"Momi Bay","type":"Candidate site","island":"Viti Levu","lat":-17.932886,"lon":177.259812},{"num":3,"name":"Nawi Island","type":"Candidate site","island":"Vanua Levu","lat":-16.77567609,"lon":179.3337887},{"num":4,"name":"Vuda Point Marina - Viseisei","type":"Candidate site","island":"Viti Levu","lat":-17.681,"lon":177.386},{"num":5,"name":"Vuda Marina","type":"Candidate site","island":"Viti Levu","lat":-17.682134,"lon":177.384503},{"num":6,"name":"Small Marina South of Vuda Marina","type":"Candidate site","island":"Viti Levu","lat":-17.684341,"lon":177.389138},{"num":7,"name":"Musket Cove Yacht Club/Marina","type":"Candidate site","island":"Viti Levu","lat":-17.771329,"lon":177.193508},{"num":8,"name":"Malolo Island Resort Jetty","type":"Candidate site","island":"","lat":-17.74429,"lon":177.146948},{"num":9,"name":"Suva Yacht Club","type":"Candidate site","island":"Viti Levu","lat":-18.121622,"lon":178.429466},{"num":10,"name":"Denarau East - Gardenia","type":"Candidate site","island":"Viti Levu","lat":-17.7746693,"lon":177.4032381},{"num":11,"name":"Lautoka Wharf","type":"Candidate site","island":"Viti Levu","lat":-17.608917,"lon":177.437778},{"num":12,"name":"Likuliku Lagoon Beach","type":"Candidate site","island":"Malolo","lat":-17.736889,"lon":177.149972},{"num":13,"name":"Sonaisali","type":"Candidate site","island":"Viti Levu","lat":-17.831741,"lon":177.358088},{"num":14,"name":"Copra Shed Marina","type":"Candidate site","island":"","lat":-16.7782,"lon":179.333},{"num":15,"name":"Likuliku Lagoon","type":"Candidate site","island":"","lat":-17.739111,"lon":177.149972},{"num":16,"name":"Vila Malolo","type":"Candidate site","island":"Malolo","lat":-17.761842,"lon":177.158457},{"num":17,"name":"Levuka","type":"Candidate site","island":"Ovalau","lat":-17.68495,"lon":178.836941},{"num":18,"name":"Lami Bay","type":"Candidate site","island":"Viti Levu","lat":-18.11046,"lon":178.386984},{"num":19,"name":"Denarau South","type":"Candidate site","island":"Viti Levu","lat":-17.789523,"lon":177.372754},{"num":20,"name":"Vunisea Bay","type":"Candidate site","island":"","lat":-19.03713,"lon":178.156271},{"num":21,"name":"Dreketi Beach","type":"Candidate site","island":"Viti Levu","lat":-17.747194,"lon":177.434944},{"num":22,"name":"Malau Jetty","type":"Candidate site","island":"Vanua Levu","lat":-16.360688,"lon":179.366881},{"num":23,"name":"Malalau","type":"Candidate site","island":"Vanua Levu","lat":-16.440267,"lon":179.144307},{"num":24,"name":"Queen's Wharf Lautoka","type":"Candidate site","island":"Viti Levu","lat":-17.60472248,"lon":177.43892},{"num":25,"name":"Belo Vula Resort Water Taxi Landing","type":"Candidate site","island":"Viti Levu","lat":-17.6033082,"lon":177.4457025},{"num":26,"name":"Hideaway Fiji","type":"Candidate site","island":"Viti Levu","lat":-17.6753596,"lon":177.3842757},{"num":27,"name":"Nanunu-I-Ra Mangrove Jetty Ruin","type":"Candidate site","island":"Nanunu-I-Ra","lat":-17.293444,"lon":178.217472},{"num":28,"name":"Natuvu Jetty","type":"Candidate site","island":"Vanua Levu","lat":-16.672928,"lon":179.84308},{"num":29,"name":"Nanunu-I-Ra","type":"Candidate site","island":"Nanunu-I-Ra","lat":-17.298778,"lon":178.217583},{"num":30,"name":"Leluvia Island","type":"Candidate site","island":"","lat":-17.809889,"lon":178.721278},{"num":31,"name":"Plantation Island","type":"Candidate site","island":"Viti Levu","lat":-17.775793,"lon":177.190558},{"num":32,"name":"Momi Bay South","type":"Candidate site","island":"","lat":-17.936194,"lon":177.25875},{"num":33,"name":"Maui Bay","type":"Candidate site","island":"Viti Levu","lat":-18.203833,"lon":177.679472},{"num":34,"name":"Existing wharf site #16 - Suva Point - Rock Fishing","type":"Candidate site","island":"Viti Levu","lat":-18.150664,"lon":178.455595},{"num":35,"name":"Villa Malolo Levu Luxury Holiday Rental","type":"Candidate site","island":"Malolo","lat":-17.762511,"lon":177.160871},{"num":36,"name":"Malolo small marina","type":"Candidate site","island":"Malolo","lat":-17.755778,"lon":177.156955},{"num":37,"name":"Dreketi","type":"Candidate site","island":"Viti Levu","lat":-17.658898,"lon":177.390457},{"num":38,"name":"Bekana jetty","type":"Candidate site","island":"Bekana Island","lat":-17.592603,"lon":177.441849},{"num":39,"name":"Vio Island","type":"Candidate site","island":"Viti Levu","lat":-17.606946,"lon":177.4348},{"num":40,"name":"Wananavu Resort","type":"Candidate site","island":"Viti Levu","lat":-17.318715,"lon":178.204261},{"num":41,"name":"Wairiki Port","type":"Candidate site","island":"Vanua Levu","lat":-16.940435,"lon":178.659303},{"num":42,"name":"Wailoloa Beach","type":"Candidate site","island":"Viti Levu","lat":-17.768889,"lon":177.418889},{"num":43,"name":"Yassava Helipontoon","type":"Candidate site","island":"Yassawa","lat":-16.703995,"lon":177.574811},{"num":44,"name":"Walu Bay","type":"Experimental site","island":"Viti Levu","lat":-18.131394,"lon":178.42888},{"num":45,"name":"Jack Gray Marina","type":"Candidate site","island":"Viti Levu","lat":-17.323028,"lon":178.1988},{"num":46,"name":"Dua Dua Beach Resort","type":"Candidate site","island":"Viti Levu","lat":-17.330811,"lon":178.208145}];
+let candL=null;
+const candKey=p=>p[0].toFixed(5)+','+nL(p[1]).toFixed(5);
+function radStore(){try{return JSON.parse(localStorage.getItem('hcSiteR')||'{}')}catch(e){return{}}}
+function stashRadials(){if(!st.site)return;const R=radStore();R[candKey(st.site)]={len:st.len,del:st.del,dir:$('qdir').value};try{localStorage.setItem('hcSiteR',JSON.stringify(R))}catch(e){}}
+function pickCand(c){if(!map)return;stashRadials();const p=[c.lat,nL(c.lon)],S=radStore()[candKey(p)];push();
+  if(S){st.len=S.len.slice();st.del=S.del.slice();if(S.dir)$('qdir').value=S.dir}else{const L0=(+$('qlen').value||2)*1000;st.len=Array(N).fill(L0);st.del=Array(N).fill(false)}
+  placing=false;$('qplace').setAttribute('aria-pressed','false');setSite(p);map.setView(p,Math.max(map.getZoom(),14));
+  const nm=document.getElementById('sName');if(nm){nm.value=c.name;nm.dispatchEvent(new Event('input',{bubbles:true}))}
+  toCalc();$('qCand').value=String(c.num);drawCand();
+  $('qmsg').textContent=S?`${c.name}: its saved radials are restored.`:`${c.name}: new site, all radials set to ${$('qlen').value} km. Click points along the shoreline, then double-click to trim them.`}
+function drawCand(){if(!map)return;if(candL){candL.remove();candL=null}if(!$('qCandOn').checked)return;const R=radStore(),cur=st.site&&candKey(st.site);
+  candL=L.layerGroup(CAND.map(c=>{const k=candKey([c.lat,c.lon]),on=k===cur,m=L.circleMarker([c.lat,nL(c.lon)],{radius:on?8:6,color:on?'#ffffff':'#0b1d26',weight:on?2.5:1.5,fillColor:c.type==='Experimental site'?'#ff69b4':'#f2c14e',fillOpacity:1});
+    m.bindTooltip(`<b>${esc2(c.name)}</b>${c.island?' · '+esc2(c.island):''}<br>${esc2(c.type)}${R[k]?' · radials saved':''}<br>${on?'Current site':'Click to use as the site'}`);
+    m.on('click',ev=>{L.DomEvent.stop(ev);if(!cut&&!on)pickCand(c)});return m})).addTo(map);candL.eachLayer(l=>l.bringToBack())}
+{const sel=$('qCand');[...CAND].sort((a,b)=>a.name.localeCompare(b.name)).forEach(c=>{const o=document.createElement('option');o.value=String(c.num);o.textContent=c.name+(c.island?' ('+c.island+')':'')+(c.type==='Experimental site'?' · experimental':'');sel.appendChild(o)});
+  sel.addEventListener('change',()=>{const c=CAND.find(x=>String(x.num)===sel.value);if(c){init();pickCand(c)}});
+  $('qCandOn').addEventListener('change',drawCand)}
+function setSite(p){st.site=[p[0],nL(p[1])];p=st.site;if(siteM)siteM.remove();
   siteM=L.marker(p,{draggable:true,icon:L.divIcon({className:'',html:'<div class="qsite"></div>',iconSize:[18,18],iconAnchor:[9,9]})}).addTo(map);
   siteM.on('drag',e=>{const q=e.target.getLatLng();st.site=[q.lat,q.lng];lines.forEach((l,j)=>l&&l.setLatLngs([st.site,dest(st.site,j*STEP,st.len[j])]));ends.forEach((m,j)=>m&&m.setLatLng(dest(st.site,j*STEP,st.len[j])))});
-  siteM.on('dragend',()=>{save();dispatchEvent(new Event('hc-site'))});draw();save();dispatchEvent(new Event('hc-site'))}
+  siteM.on('dragend',()=>{st.site=[st.site[0],nL(st.site[1])];$('qCand').value='';drawCand();save();dispatchEvent(new Event('hc-site'))});draw();save();dispatchEvent(new Event('hc-site'))}
 const ctl=e=>e.originalEvent&&(e.originalEvent.ctrlKey||e.originalEvent.metaKey);
-function setAt(ll){const x=(ll.lng-st.site[1])*rad*R*Math.cos(st.site[0]*rad),y=(ll.lat-st.site[0])*rad*R,b=(Math.atan2(x,y)/rad+360)%360,j=Math.round(b/STEP)%N;if(st.del[j])return;
+function setAt(ll){const x=wL(ll.lng-st.site[1])*rad*R*Math.cos(st.site[0]*rad),y=(ll.lat-st.site[0])*rad*R,b=(Math.atan2(x,y)/rad+360)%360,j=Math.round(b/STEP)%N;if(st.del[j])return;
   st.len[j]=Math.max(10,x*Math.sin(j*STEP*rad)+y*Math.cos(j*STEP*rad));const p=dest(st.site,j*STEP,st.len[j]);if(lines[j])lines[j].setLatLngs([st.site,p]);if(ends[j])ends[j].setLatLng(p)}
 function init(){if(map)return;
   map=L.map('qmap',{boxZoom:false}).setView(st.center,st.z);
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community'}).addTo(map);
   L.control.scale({metric:true,imperial:false}).addTo(map);map.on('moveend',save);
-  map.on('click',e=>{if(!placing)return;setSite([e.latlng.lat,e.latlng.lng]);placing=false;$('qplace').setAttribute('aria-pressed','false');$('qmsg').textContent='Site placed. Delete radials over land, then Ctrl+drag along the shoreline.'});
+  {const mc=map.getContainer(),cap=ev=>{if(!cut||ev.target.closest('.leaflet-control'))return;ev.stopPropagation();ev.preventDefault();if(ev.type==='dblclick'){cut.pts.pop();cutEnd(true)}else cutAdd(map.mouseEventToLatLng(ev))};mc.addEventListener('click',cap,true);mc.addEventListener('dblclick',cap,true)}
+  map.on('click',e=>{if(cut)return;if(!placing){if(st.site&&!boxOn&&!(e.originalEvent&&(e.originalEvent.ctrlKey||e.originalEvent.metaKey||e.originalEvent.shiftKey))){$('qcut').click();cutAdd(e.latlng)}return}setSite([e.latlng.lat,e.latlng.lng]);placing=false;$('qplace').setAttribute('aria-pressed','false');$('qmsg').textContent='Site placed. Delete radials over land, then Ctrl+drag along the shoreline.'});
   map.on('mousedown',e=>{if(!st.site)return;
     if(ctl(e)&&e.originalEvent.target.closest&&e.originalEvent.target.closest('.hc-cyc'))return;
     if(ctl(e)){push();map.dragging.disable();paint={prev:e.latlng};setAt(e.latlng);upd();return}
@@ -1479,7 +1505,8 @@ function init(){if(map)return;
     if(hit.length){push();hit.forEach(j=>st.del[j]=true);draw();save()}
     $('qmsg').textContent=hit.length?`Deleted ${hit.length} radial${hit.length>1?'s':''}. Undo to bring them back.`:'No end points inside the rectangle.'});
   map.getContainer().addEventListener('contextmenu',e=>{if(e.ctrlKey)e.preventDefault()});
-  if(st.site){setSite(st.site);placing=false;$('qplace').setAttribute('aria-pressed','false');$('qmsg').textContent='Restored last site.'}
+  if(st.site){setSite(st.site);placing=false;$('qplace').setAttribute('aria-pressed','false');$('qmsg').textContent='Restored last site.';const c=CAND.find(x=>candKey([x.lat,x.lon])===candKey(st.site));if(c)$('qCand').value=String(c.num)}
+  drawCand();
   upd()}
 addEventListener('hc-load-map',e=>{const d=e.detail||{};if(d.map){st=Object.assign(st,d.map);if(!st.del)st.del=Array(N).fill(false)}if(d.dir)$('qdir').value=d.dir;
   if(map){if(siteM){siteM.remove();siteM=null}if(st.site){setSite(st.site);map.setView(st.site,Math.max(map.getZoom(),13));placing=false;$('qplace').setAttribute('aria-pressed','false')}else draw()}save()});
@@ -1503,7 +1530,14 @@ addEventListener('hc-trk-hi',e=>{if(!map)init();const T=getTR(),s=T&&T.find(x=>x
   hiL=L.layerGroup(lay).addTo(map);
   hiL.eachLayer(l=>l.bringToFront&&l.bringToFront());if(e.detail.fit!==false)setTimeout(()=>{map.invalidateSize();map.fitBounds(L.latLngBounds(s.pts.map(q=>[q[0],q[1]])).extend(st.site||[0,0]),{padding:[30,30]})},120);$('qmsg').textContent=`Highlighted cyclone ${s.name} (${s.start.slice(0,4)})${e.detail.auto?': worst at this site':''}.`});
 // mini map in the cyclone panel
-let mini=null,miniL=null,miniFit=false,lastCyc=null;
+let mini=null,miniL=null,miniFit=false,lastCyc=null,miniTL=null,miniSid='',HCL=[],showOT=true;
+addEventListener('hc-ot',e=>{showOT=e.detail;drawMiniTracks(lastCyc&&lastCyc.sid)});
+addEventListener('hc-tracks-hc',e=>{HCL=e.detail||[];miniSid='*';if(lastCyc)drawMiniTracks(lastCyc.sid)});
+function drawMiniTracks(cur){if(!mini)return;if(miniTL){miniTL.remove();miniTL=null}miniSid=cur||'';const T=getTR();if(!showOT||!T||!HCL.length)return;const lay=[];
+  HCL.forEach((h,i)=>{const s=T.find(x=>x.sid===h.sid);if(!s||s.sid===cur)return;const c=catOf(s.wind)||CATS[CATS.length-1],y=+s.start.slice(0,4),mo=+s.start.slice(5,7),se=mo>=7?y+1:y;
+    const pl=L.polyline(s.pts.map(q=>[q[0],q[1]]),{color:c.color,weight:2,opacity:.5,className:'hc-cyc'}).bindTooltip(`<b>${esc2(s.name)} ${se}</b> · H<sub>m0</sub> ${h.H.toFixed(2)} m here · rank ${i+1}<br>Click to show this passage`,{sticky:true});
+    pl.on('mouseover',()=>pl.setStyle({weight:5,opacity:1}));pl.on('mouseout',()=>pl.setStyle({weight:2,opacity:.5}));pl.on('click',ev=>{L.DomEvent.stop(ev);dispatchEvent(new CustomEvent('hc-pick',{detail:{i}}))});lay.push(pl)});
+  miniTL=L.layerGroup(lay).addTo(mini);miniTL.eachLayer(l=>l.bringToBack())}
 function initMini(){if(mini||!$('xLeaf')||$('xLeaf').offsetParent===null)return;mini=L.map('xLeaf',{zoomControl:true,attributionControl:true}).setView(st.site||st.center,8);
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}).addTo(mini);L.control.scale({metric:true,imperial:false}).addTo(mini)}
 function drawOn(m,d){const o=x=>Object.assign({className:'hc-cyc'},x),lay=[L.polyline(d.track,o({color:'#ffffff',weight:2,dashArray:'6 5',opacity:.85})),...(d.past.length>1?[L.polyline(d.past,o({color:'#ff2bd6',weight:3,opacity:.85}))]:[]),
@@ -1518,7 +1552,7 @@ addEventListener('hc-mini-fit',()=>{initMini();fitMini()});
 addEventListener('hc-resize',()=>{initMini();if(mini)mini.invalidateSize();if(map)map.invalidateSize()});
 $('qFS').onclick=()=>{const el=document.querySelector('.qgrid');try{if(document.fullscreenElement)document.exitFullscreen();else el.requestFullscreen()}catch(e){}};
 document.addEventListener('fullscreenchange',()=>{$('qFS').textContent=document.fullscreenElement&&document.fullscreenElement.classList.contains('qgrid')?'✕ Exit full screen':'⛶ Full-screen map';setTimeout(()=>{if(map)map.invalidateSize()},80)});
-addEventListener('hc-cyc-draw',e=>{const d=e.detail;lastCyc=d;initMini();if(mini){if(miniL)miniL.remove();miniL=drawOn(mini,d);if(!miniFit||d.refit){miniFit=true;fitMini()}}});
+addEventListener('hc-cyc-draw',e=>{const d=e.detail;lastCyc=d;initMini();if(mini){if(miniSid!==(d.sid||''))drawMiniTracks(d.sid);if(miniL)miniL.remove();miniL=drawOn(mini,d);if(!miniFit||d.refit){miniFit=true;fitMini()}}});
 addEventListener('hc-cyc-draw',e=>{if(!map)return;if(cycL){cycL.remove();cycL=null}const d=e.detail;if(!d||!$('qCyc').checked)return;cycL=drawOn(map,d)});
 addEventListener('hc-map-fit',e=>{if(!map)return;map.fitBounds(e.detail,{padding:[30,30]})});
 $('qCyc').addEventListener('change',()=>dispatchEvent(new Event('hc-cyc-redraw')));
@@ -1533,6 +1567,20 @@ $('qbox').onclick=()=>{boxOn=!boxOn;$('qbox').setAttribute('aria-pressed',boxOn)
 $('qdir').addEventListener('input',()=>{draw();save()});
 $('qundo').onclick=()=>{const h=hist.pop();if(h){const o=JSON.parse(h);st.len=o.len;st.del=o.del;draw();save()}};
 $('qrestore').onclick=()=>{push();st.del=Array(N).fill(false);draw();save()};
+function cutDraw(){if(!cut)return;cut.lay.clearLayers();if(cut.pts.length>1)cut.lay.addLayer(L.polyline(cut.pts,{color:'#ff3b30',weight:3,dashArray:'6 5',interactive:false}));cut.pts.forEach(p=>cut.lay.addLayer(L.circleMarker(p,{radius:5,color:'#ff3b30',fillColor:'#ff3b30',fillOpacity:1,interactive:false})));
+  $('qcut').textContent=cut.pts.length>1?`Apply cut (${cut.pts.length} points)`:'Cut line: click points…'}
+function cutAdd(p){if(!cut)return;cut.pts.push([p.lat,p.lng]);cutDraw()}
+function cutEnd(apply){if(!cut)return;const pts=cut.pts;cut.lay.remove();cut=null;$('qcut').setAttribute('aria-pressed','false');$('qcut').textContent='Cut line';if(map){map.doubleClickZoom.enable();map.getContainer().style.cursor=''}
+  if(!apply||pts.length<2||!st.site){$('qmsg').textContent=apply?'Cut line needs at least 2 points.':'Cut line cancelled.';return}
+  const c=Math.cos(st.site[0]*rad),XY=q=>[wL(q[1]-st.site[1])*rad*R*c,(q[0]-st.site[0])*rad*R],P=pts.map(XY),cr=(a,b)=>a[0]*b[1]-a[1]*b[0];let n=0;push();
+  for(let j=0;j<N;j++){if(st.del[j])continue;const b=j*STEP*rad,u=[Math.sin(b),Math.cos(b)];let best=st.len[j];
+    for(let i=0;i<P.length-1;i++){const A=P[i],d=[P[i+1][0]-A[0],P[i+1][1]-A[1]],den=cr(u,d);if(Math.abs(den)<1e-9)continue;const t=cr(A,d)/den,s=cr(A,u)/den;if(t>0&&s>=0&&s<=1&&t<best)best=t}
+    if(best<st.len[j]-0.5){st.len[j]=Math.max(10,best);n++}}
+  draw();save();toCalc();$('qmsg').textContent=n?`Cut ${n} radial${n>1?'s':''} at the red line. Undo to revert.`:'No radial crosses the line before its current end.'}
+$('qcut').onclick=()=>{if(!map||!st.site){$('qmsg').textContent='Place the site first.';return}if(cut){cutEnd(true);return}if(boxOn)$('qbox').click();placing=false;$('qplace').setAttribute('aria-pressed','false');
+  cut={pts:[],lay:L.layerGroup().addTo(map)};$('qcut').setAttribute('aria-pressed','true');map.doubleClickZoom.disable();map.getContainer().style.cursor='crosshair';cutDraw();$('qmsg').textContent='Shoreline: keep clicking points (red). Double-click, Enter or Apply cut trims every radial crossing the red line. Esc cancels, Backspace removes the last point.'};
+document.addEventListener('keydown',e=>{if(!cut)return;if(e.key==='Escape')cutEnd(false);else if(e.key==='Enter')cutEnd(true);else if(e.key==='Backspace'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();cut.pts.pop();cutDraw()}});
+$('qsclGo').onclick=()=>{const k=+$('qscl').value;if(!(k>0)||!st.site)return;push();st.len=st.len.map(v=>Math.max(10,v*k));draw();save();toCalc();$('qmsg').textContent=`All radials × ${k}. Undo to revert.`};
 $('qreset').onclick=()=>{push();const L0=(+$('qlen').value||2)*1000;st.len=Array(N).fill(L0);draw();save()};
 $('qgo').onclick=()=>{const m=$('qll').value.match(/(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/);if(m&&map)map.setView([+m[1],+m[2]],15)};
 $('qll').addEventListener('keydown',e=>{if(e.key==='Enter')$('qgo').click()});
