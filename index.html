@@ -323,7 +323,7 @@ input,select,button{cursor:auto}button{cursor:pointer}
 </div></section>
 <section class="mv band" id="mapv" hidden><div class="wrap">
 <h1>Fetch map</h1>
-<p class="sub">Live Esri satellite imagery (needs an internet connection). Place the site and set the wind direction. Then <b>Click points along the shoreline</b> (red dots), then double-click: every radial crossing that line is trimmed to it. Or <b>Ctrl+drag</b> (⌘ on Mac) along the shoreline, or drag single end points. <b>Ctrl+click</b> a cyclone (hypothetical or historical) for its details. <b>Click</b> an end point, or <b>Shift+drag</b> a box, to delete radials that start on land (land right at the site, fetch 0). A radial that crosses water and then hits land is not deleted: <b>Ctrl+drag</b> its end back to the shoreline. The 15 radials around the wind fill the Calculator's effective fetch automatically.</p>
+<p class="sub">Live Esri satellite imagery (needs an internet connection). Place the site and set the wind direction. Then <b>Right-click points along the shoreline</b> (red dots), then double-click: every radial crossing that line is trimmed to it. Or <b>Ctrl+drag</b> (⌘ on Mac) along the shoreline, or drag single end points. <b>Ctrl+click</b> a cyclone (hypothetical or historical) for its details. <b>Click</b> an end point, or <b>Shift+drag</b> a box, to delete radials that start on land (land right at the site, fetch 0). A radial that crosses water and then hits land is not deleted: <b>Ctrl+drag</b> its end back to the shoreline. The 15 radials around the wind fill the Calculator's effective fetch automatically.</p>
 <div class="qbar">
 <label>Go to (lat, lon)<span style="display:flex;gap:6px"><input id="qll" style="width:170px" placeholder="-18.125, 178.430"><button id="qgo" type="button">Go</button></span></label>
 <label>Candidate site<select id="qCand" style="width:230px"><option value="">Pick a site…</option></select></label>
@@ -335,7 +335,7 @@ input,select,button{cursor:auto}button{cursor:pointer}
 <button id="qrestore" type="button">Restore all</button>
 <button id="qreset" type="button">Reset lengths</button>
 <label data-tip="<b>Scale all fetches</b>Multiplies every radial (not deleted ones) by this factor, e.g. 0.8 shortens all by 20 %. Use it for a sensitivity test or to correct a systematic over-estimate. Undo reverts it.">Scale all ×<span style="display:flex;gap:6px"><input id="qscl" type="number" min="0.05" max="5" step="0.05" value="0.8" style="width:80px"><button id="qsclGo" type="button">Apply</button></span></label>
-<button id="qcut" type="button" aria-pressed="false" data-tip="<b>Cut line</b>Click points along the real shoreline, reef or breakwater (red dots). Every radial that crosses the red line is shortened to end where it crosses. Radials that already end before the line are not changed. Double-click, or press this button again, to apply. Esc cancels, Backspace removes the last point. Undo reverts it.">Cut line</button>
+<button id="qcut" type="button" aria-pressed="false" data-tip="<b>Cut line</b>Right-click points along the real shoreline, reef or breakwater (red dots). Every radial that crosses the red line is shortened to end where it crosses. Radials that already end before the line are not changed. Double-click, or press this button again, to apply. Esc cancels, Backspace removes the last point. Undo reverts it.">Cut line</button>
 <button id="qcopyAll" type="button">Copy all 60</button>
 <button id="qFS" type="button">⛶ Full-screen map</button>
 <label style="display:flex;align-items:center;gap:6px;font-size:14px;color:var(--ink)"><input type="checkbox" id="qCandOn" checked style="width:auto;min-height:auto"> Candidate sites</label>
@@ -1490,8 +1490,9 @@ function init(){if(map)return;
   map=L.map('qmap',{boxZoom:false}).setView(st.center,st.z);
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community'}).addTo(map);
   L.control.scale({metric:true,imperial:false}).addTo(map);map.on('moveend',save);
-  {const mc=map.getContainer(),cap=ev=>{if(!cut||ev.target.closest('.leaflet-control'))return;ev.stopPropagation();ev.preventDefault();if(ev.type==='dblclick'){cut.pts.pop();cutEnd(true)}else cutAdd(map.mouseEventToLatLng(ev))};mc.addEventListener('click',cap,true);mc.addEventListener('dblclick',cap,true)}
-  map.on('click',e=>{if(cut)return;if(!placing){if(st.site&&!boxOn&&!(e.originalEvent&&(e.originalEvent.ctrlKey||e.originalEvent.metaKey||e.originalEvent.shiftKey))){$('qcut').click();cutAdd(e.latlng)}return}setSite([e.latlng.lat,e.latlng.lng]);placing=false;$('qplace').setAttribute('aria-pressed','false');$('qmsg').textContent='Site placed. Delete radials over land, then Ctrl+drag along the shoreline.'});
+  {const mc=map.getContainer(),cap=ev=>{if(!cut||ev.target.closest('.leaflet-control'))return;ev.stopPropagation();ev.preventDefault();if(ev.type==='dblclick')cutEnd(true)};mc.addEventListener('click',cap,true);mc.addEventListener('dblclick',cap,true);
+  mc.addEventListener('contextmenu',ev=>{if(ev.target.closest('.leaflet-control'))return;ev.preventDefault();ev.stopPropagation();if(!st.site||placing)return;if(!cut)$('qcut').click();cutAdd(map.mouseEventToLatLng(ev))},true)}
+  map.on('click',e=>{if(cut)return;if(!placing)return;setSite([e.latlng.lat,e.latlng.lng]);placing=false;$('qplace').setAttribute('aria-pressed','false');$('qmsg').textContent='Site placed. Delete radials over land, then Ctrl+drag along the shoreline.'});
   map.on('mousedown',e=>{if(!st.site)return;
     if(ctl(e)&&e.originalEvent.target.closest&&e.originalEvent.target.closest('.hc-cyc'))return;
     if(ctl(e)){push();map.dragging.disable();paint={prev:e.latlng};setAt(e.latlng);upd();return}
@@ -1578,7 +1579,7 @@ function cutEnd(apply){if(!cut)return;const pts=cut.pts;cut.lay.remove();cut=nul
     if(best<st.len[j]-0.5){st.len[j]=Math.max(10,best);n++}}
   draw();save();toCalc();$('qmsg').textContent=n?`Cut ${n} radial${n>1?'s':''} at the red line. Undo to revert.`:'No radial crosses the line before its current end.'}
 $('qcut').onclick=()=>{if(!map||!st.site){$('qmsg').textContent='Place the site first.';return}if(cut){cutEnd(true);return}if(boxOn)$('qbox').click();placing=false;$('qplace').setAttribute('aria-pressed','false');
-  cut={pts:[],lay:L.layerGroup().addTo(map)};$('qcut').setAttribute('aria-pressed','true');map.doubleClickZoom.disable();map.getContainer().style.cursor='crosshair';cutDraw();$('qmsg').textContent='Shoreline: keep clicking points (red). Double-click, Enter or Apply cut trims every radial crossing the red line. Esc cancels, Backspace removes the last point.'};
+  cut={pts:[],lay:L.layerGroup().addTo(map)};$('qcut').setAttribute('aria-pressed','true');map.doubleClickZoom.disable();map.getContainer().style.cursor='crosshair';cutDraw();$('qmsg').textContent='Shoreline: right-click points (red). Double-click, Enter or Apply cut trims every radial crossing the red line. Esc cancels, Backspace removes the last point.'};
 document.addEventListener('keydown',e=>{if(!cut)return;if(e.key==='Escape')cutEnd(false);else if(e.key==='Enter')cutEnd(true);else if(e.key==='Backspace'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();cut.pts.pop();cutDraw()}});
 $('qsclGo').onclick=()=>{const k=+$('qscl').value;if(!(k>0)||!st.site)return;push();st.len=st.len.map(v=>Math.max(10,v*k));draw();save();toCalc();$('qmsg').textContent=`All radials × ${k}. Undo to revert.`};
 $('qreset').onclick=()=>{push();const L0=(+$('qlen').value||2)*1000;st.len=Array(N).fill(L0);draw();save()};
